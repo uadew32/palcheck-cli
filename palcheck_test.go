@@ -3,6 +3,8 @@ package main
 import (
 	"bytes"
 	"encoding/json"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -69,6 +71,17 @@ func TestRunUsageError(t *testing.T) {
 	}
 }
 
+func TestRunStdinQuiet(t *testing.T) {
+	var out, errOut bytes.Buffer
+	code := run([]string{"-stdin", "-quiet"}, strings.NewReader("No lemon, no melon\npalcheck\n"), &out, &errOut)
+	if code != 1 {
+		t.Fatalf("run returned %d, stderr %q", code, errOut.String())
+	}
+	if got, want := out.String(), "yes\nno\n"; got != want {
+		t.Fatalf("output = %q, want %q", got, want)
+	}
+}
+
 func TestRunJSON(t *testing.T) {
 	var out, errOut bytes.Buffer
 	code := run([]string{"-json", "Racecar"}, strings.NewReader(""), &out, &errOut)
@@ -81,5 +94,21 @@ func TestRunJSON(t *testing.T) {
 	}
 	if !got.Palindrome || got.Normalized != "racecar" {
 		t.Fatalf("unexpected result %+v", got)
+	}
+}
+
+func TestRunFileMode(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "candidates.txt")
+	if err := os.WriteFile(path, []byte("Racecar\npalcheck\n"), 0o600); err != nil {
+		t.Fatalf("write candidates: %v", err)
+	}
+	var out, errOut bytes.Buffer
+	code := run([]string{"-file", path, "-quiet"}, strings.NewReader(""), &out, &errOut)
+	if code != 1 {
+		t.Fatalf("run returned %d, stderr %q", code, errOut.String())
+	}
+	if got, want := out.String(), "yes\nno\n"; got != want {
+		t.Fatalf("output = %q, want %q", got, want)
 	}
 }
